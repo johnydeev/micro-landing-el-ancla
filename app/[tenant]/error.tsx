@@ -1,12 +1,14 @@
 'use client'
 
 import { useEffect } from 'react'
+import { useParams } from 'next/navigation'
 
-import { negocioConfig } from '@/config/negocio'
+import { getTenant } from '@/tenants'
 
 // Boundary de errores no controlados. Por contrato de Next, debe ser Client
 // Component. Recibe `reset` para reintentar el render del segmento.
-// Mostramos branding + datos de contacto fijos (desde config/negocio.ts) en
+// Mostramos branding + datos de contacto (desde el registro de tenants, via
+// useParams) en
 // vez de un stack trace, porque la pantalla se ve en la vidriera del local
 // y la audiencia es publico final.
 interface ErrorProps {
@@ -15,6 +17,17 @@ interface ErrorProps {
 }
 
 export default function Error({ error, reset }: ErrorProps) {
+  // Client Component: el tenant se resuelve del path. Si por algun motivo el
+  // slug no esta en el registro (no deberia: el layout ya hizo 404), se cae a
+  // valores neutros para no romper el boundary de errores.
+  const params = useParams<{ tenant?: string }>()
+  const tenant = params?.tenant ? getTenant(params.tenant) : undefined
+  const primario = tenant?.paleta.primario ?? '#222'
+  const nombre = tenant?.nombre ?? 'Precios'
+  const whatsapp = tenant?.defaults.whatsapp ?? ''
+  const instagram = tenant?.defaults.instagram ?? ''
+  const horarios = tenant?.defaults.horarios ?? ''
+
   useEffect(() => {
     // Log local para diagnostico; en produccion lo recoge Vercel.
     console.error('[micro-landing] error boundary:', error)
@@ -52,7 +65,7 @@ export default function Error({ error, reset }: ErrorProps) {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          background: negocioConfig.colores.primario,
+          background: primario,
           color: '#fff',
           gap: '2vh',
           padding: '4vh',
@@ -67,7 +80,7 @@ export default function Error({ error, reset }: ErrorProps) {
             textTransform: 'uppercase',
           }}
         >
-          {negocioConfig.nombre}
+          {nombre}
         </span>
         <span
           style={{
@@ -88,9 +101,9 @@ export default function Error({ error, reset }: ErrorProps) {
             opacity: 0.95,
           }}
         >
-          <span>📞 {negocioConfig.whatsapp ?? negocioConfig.telefono}</span>
-          <span>📷 {negocioConfig.instagram}</span>
-          <span>🕐 {negocioConfig.horarios}</span>
+          <span>📞 {whatsapp}</span>
+          <span>📷 {instagram}</span>
+          <span>🕐 {horarios}</span>
         </div>
         <button
           type="button"
@@ -101,7 +114,7 @@ export default function Error({ error, reset }: ErrorProps) {
             borderRadius: 12,
             border: 'none',
             background: '#fff',
-            color: negocioConfig.colores.primario,
+            color: primario,
             fontSize: 'clamp(14px, 1.4vw, 20px)',
             fontWeight: 700,
             cursor: 'pointer',
