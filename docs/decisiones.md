@@ -2497,3 +2497,59 @@ activación de teles.
   justo después de un `fetch` dispara un assert de libuv y sale con 127.
 
 Detalle técnico, flujo y riesgos: [`docs/alta-express.md`](alta-express.md).
+
+---
+
+## Sesión 31 — Las URLs de las fotos cambian cada hora, no cada día
+
+### Problema
+
+El 20/12 se reemplazó la foto de `asado-borde` a las 04:14. Cloudinary ya
+servía la nueva, pero el cartel de El Látigo en la PC seguía mostrando la
+vieja. La URL llevaba `versionDelDia` (`v20261220`) y Cloudinary manda las
+imágenes con `immutable, max-age=2592000`: un navegador que cargó el cartel
+después de medianoche y antes de las 04:14 se quedó con la foto vieja bajo esa
+URL y no la volvió a pedir en todo el día. Era el comportamiento previsto
+("aparece sola en menos de 24 h"), pero 24 h es mucho para un cambio que el
+dueño hace a la vista.
+
+### Decisión
+
+`versionDeLaHora` en `lib/cloudinary.ts`: la versión de la URL pasa a ser
+fecha y hora de Argentina, `vAAAAMMDDHH` (`v2026122014`). Aplica a
+`urlOferta` y `urlLogo`. Una foto reemplazada aparece en la próxima hora,
+más lo que tarde el reload de la pantalla (`RELOAD_INTERVAL_MS`, 10 min).
+
+El Service Worker pasa a **v9** y, al guardar una imagen de Cloudinary, borra
+las otras versiones de la misma imagen (`podarVersionesViejas`). Sin eso,
+Cache Storage juntaría 24 copias por foto por día: solo se vaciaba al bumpear
+`CACHE_VERSION`. El bump además tira las copias diarias acumuladas desde v7.
+
+Sin red, si la URL de esta hora no está guardada, el SW sirve la copia de la
+misma foto con otra versión (`buscarOtraVersion`). Hace falta porque la
+pantalla arma la URL con la hora del momento al rotar: con la wifi caída a las
+14:30, a las 15:00 pediría `v...15`, que nunca se guardó, y la foto saldría
+rota. Con la versión del día eso pasaba solo a medianoche, con el local
+cerrado; con la de la hora pasaría en cada cambio de hora durante un corte.
+
+Riesgo menor aceptado: si justo en el cambio de hora la misma foto se pide con
+las dos versiones a la vez, cada poda puede borrar la copia de la otra y la
+foto queda sin guardar hasta el próximo pedido con red.
+
+### Alternativas descartadas
+
+- **La versión real del asset** (`v<timestamp>` de Cloudinary): sería exacta,
+  pero la planilla solo trae el slug. Saberla exige la Admin API, con
+  credenciales, en cada render.
+- **Quedarse con el día**: cubre el caso de las teles que se prenden de
+  mañana, no el de una pantalla que ya estaba cargada cuando se cambió la foto.
+- **Bloques de varias horas**: mismo mecanismo con menos beneficio; el costo
+  de la hora ya es chico.
+
+### Costo
+
+Cada pantalla vuelve a bajar las fotos una vez por hora: unos 20 carteles de
+~77 KB, cerca de 1,5 MB por hora. No gasta transformaciones: verificado el
+20/12 con `asado-borde`, la derivada `t_margen8/...` tiene el mismo `crt`
+pedida con `v20261220`, con la versión real y con `v2026122010`. Cloudinary
+la reusa; lo único que cambia es la URL que cachea el CDN.

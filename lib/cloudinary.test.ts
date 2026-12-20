@@ -1,7 +1,7 @@
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { urlImagen, urlOferta, urlLogo, urlIcono, urlOg, versionDelDia } from './cloudinary.ts'
+import { urlImagen, urlOferta, urlLogo, urlIcono, urlOg, versionDeLaHora } from './cloudinary.ts'
 
 // 06/10/2026 00:30 en Argentina (UTC-3).
 const DIA = new Date('2026-10-06T03:30:00Z')
@@ -18,29 +18,39 @@ test('urlImagen arma la URL base de Cloudinary con transformaciones', () => {
   )
 })
 
-test('versionDelDia: fecha de Argentina como vAAAAMMDD', () => {
-  assert.equal(versionDelDia(DIA), 'v20261006')
+test('versionDeLaHora: fecha y hora de Argentina como vAAAAMMDDHH', () => {
+  // 00:30 en Argentina: la medianoche sale como "00", no como "24" del dia anterior.
+  assert.equal(versionDeLaHora(DIA), 'v2026100600')
   // 23:30 del 05/10 en Argentina, aunque en UTC ya sea 06/10.
-  assert.equal(versionDelDia(new Date('2026-10-06T02:30:00Z')), 'v20261005')
+  assert.equal(versionDeLaHora(new Date('2026-10-06T02:30:00Z')), 'v2026100523')
+  // 14:59 en Argentina.
+  assert.equal(versionDeLaHora(new Date('2026-10-06T17:59:00Z')), 'v2026100614')
 })
 
-test('urlOferta prefija version del dia y carpeta del catalogo, y usa placeholder', () => {
+test('versionDeLaHora: misma hora, misma version', () => {
   assert.equal(
-    urlOferta('asado-de-tira', DIA),
-    'https://res.cloudinary.com/demo-cloud/image/upload/t_margen8/f_auto,q_auto,w_1200,d_placeholder.png/v20261006/catalogo-comun/asado-de-tira',
+    versionDeLaHora(new Date('2026-10-06T17:00:00Z')),
+    versionDeLaHora(new Date('2026-10-06T17:59:59Z')),
   )
 })
 
-test('urlOferta cambia de URL al cambiar el dia (fuerza a bajar la foto de nuevo)', () => {
-  const hoy = urlOferta('costillar', DIA)
-  const manana = urlOferta('costillar', new Date('2026-10-07T03:30:00Z'))
-  assert.notEqual(hoy, manana)
+test('urlOferta prefija version de la hora y carpeta del catalogo, y usa placeholder', () => {
+  assert.equal(
+    urlOferta('asado-de-tira', DIA),
+    'https://res.cloudinary.com/demo-cloud/image/upload/t_margen8/f_auto,q_auto,w_1200,d_placeholder.png/v2026100600/catalogo-comun/asado-de-tira',
+  )
+})
+
+test('urlOferta cambia de URL al cambiar la hora (fuerza a bajar la foto de nuevo)', () => {
+  const ahora = urlOferta('costillar', new Date('2026-10-06T17:59:00Z'))
+  const enUnaHora = urlOferta('costillar', new Date('2026-10-06T18:00:00Z'))
+  assert.notEqual(ahora, enUnaHora)
 })
 
 test('urlLogo comprime a 400px', () => {
   assert.equal(
     urlLogo('logos/granja-elancla', DIA),
-    'https://res.cloudinary.com/demo-cloud/image/upload/f_auto,q_auto,w_400/v20261006/logos/granja-elancla',
+    'https://res.cloudinary.com/demo-cloud/image/upload/f_auto,q_auto,w_400/v2026100600/logos/granja-elancla',
   )
 })
 

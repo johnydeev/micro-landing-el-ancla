@@ -18,6 +18,14 @@
  * version, el SW borra todas las caches que no coincidan.
  */
 
+// v9: la version de las URLs de Cloudinary pasa a cambiar cada hora
+// (versionDeLaHora en lib/cloudinary.ts). Cache Storage guardaba una copia
+// por URL y solo se vaciaba al bumpear CACHE_VERSION: con una URL nueva por
+// hora, cada foto juntaria 24 copias por dia. Ahora, al guardar una imagen de
+// Cloudinary se borran las otras versiones de la misma imagen, y sin red se
+// sirve la copia de otra hora si la de esta no esta. El bump a v9
+// ademas tira las copias diarias que se venian acumulando desde v7.
+//
 // v8: alta de teles por codigo. /api/* pasa directo a la red: el polling de
 // /api/alta lleva el nonce y no debe quedar guardado en cache.
 //
@@ -37,9 +45,51 @@
 //
 // v5/v4: sesion 10. Se elimino el polling de /api/* y se agrego reload
 // completo cada 1 hora + HealthIndicator.
-const CACHE_VERSION = 'micro-landing-v8'
+const CACHE_VERSION = 'micro-landing-v9'
 
-const ORIGENES_CACHEABLES = new Set([self.location.origin, 'https://res.cloudinary.com'])
+const ORIGEN_CLOUDINARY = 'https://res.cloudinary.com'
+
+/*
+ * El segmento de version de una URL de Cloudinary (`/v2026122014/`). Las
+ * transformaciones no lo pisan: ninguna es una `v` seguida solo de digitos.
+ */
+const VERSION_EN_URL = /\/v\d+\//
+
+function sinVersion(url) {
+  return url.replace(VERSION_EN_URL, '/')
+}
+
+/*
+ * Borra del cache las otras versiones de la misma imagen, para que quede una
+ * sola copia por foto. Es la copia que sirve si se cae la wifi.
+ */
+async function podarVersionesViejas(cache, req) {
+  const actual = req.url
+  const base = sinVersion(actual)
+  if (base === actual) return
+
+  const claves = await cache.keys()
+  await Promise.all(
+    claves
+      .filter((clave) => clave.url !== actual && sinVersion(clave.url) === base)
+      .map((clave) => cache.delete(clave)),
+  )
+}
+
+/*
+ * Sin red: la copia guardada de la misma imagen con otra version. La poda
+ * deja una sola por foto, asi que no hay que elegir entre varias.
+ */
+async function buscarOtraVersion(cache, req) {
+  const base = sinVersion(req.url)
+  if (base === req.url) return undefined
+
+  const claves = await cache.keys()
+  const clave = claves.find((c) => sinVersion(c.url) === base)
+  return clave ? cache.match(clave) : undefined
+}
+
+const ORIGENES_CACHEABLES = new Set([self.location.origin, ORIGEN_CLOUDINARY])
 
 /*
  * WATCHDOG (sesion 11) — recupera la pantalla cuando el main thread del
@@ -171,7 +221,13 @@ async function handleFetch(req) {
     if (response.ok) {
       // .clone() porque la response es un stream y solo se puede leer una vez:
       // una copia va al cache, la otra al cliente.
-      cache.put(req, response.clone())
+      const guardado = cache.put(req, response.clone())
+
+      // La poda va despues del put y no frena la respuesta: si falla, lo peor
+      // que pasa es que queda una copia de mas hasta la proxima imagen.
+      if (new URL(req.url).origin === ORIGEN_CLOUDINARY) {
+        guardado.then(() => podarVersionesViejas(cache, req)).catch(() => {})
+      }
     }
     return response
   } catch (networkError) {
@@ -179,6 +235,14 @@ async function handleFetch(req) {
     // Intentamos devolver la version cacheada del mismo request.
     const cached = await cache.match(req)
     if (cached) return cached
+
+    // Imagen de Cloudinary con otra version: la pantalla arma la URL con la
+    // hora del momento, asi que si la wifi se cae a las 14:30, a las 15:00
+    // pide `v...15`, que nunca se guardo. Servimos la copia de otra hora.
+    if (new URL(req.url).origin === ORIGEN_CLOUDINARY) {
+      const otraVersion = await buscarOtraVersion(cache, req)
+      if (otraVersion) return otraVersion
+    }
 
     // Para navegaciones HTML reales (full page load), el "/" cacheado es un
     // ultimo recurso: "/" renderiza el tenant por defecto (no redirige), asi

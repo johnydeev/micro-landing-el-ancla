@@ -31,25 +31,42 @@ export function urlImagen(publicId: string, transformaciones: string): string {
 }
 
 /*
- * Version del dia para la URL (`v20261006`), con la fecha de Argentina.
+ * Version de la hora para la URL (`v2026100614`), con la hora de Argentina.
  *
- * Cloudinary manda las imagenes con `max-age=2592000` (30 dias). Si el
- * usuario reemplaza una foto en Cloudinary con el MISMO nombre, la URL no
- * cambia y la TV (o la PC) sigue mostrando la copia vieja hasta 30 dias
- * (paso con el costillar sin fondo, 06/10/2026). Cloudinary acepta cualquier
- * `v<numero>` en la URL y entrega la version actual (verificado), asi que
- * meter la fecha hace que cada dia sea una URL nueva: una foto reemplazada
- * aparece sola en menos de 24 h. Costo: las fotos se bajan de nuevo una vez
- * por dia (~150 KB cada una).
+ * Cloudinary manda las imagenes con `immutable, max-age=2592000` (30 dias):
+ * el navegador no vuelve a preguntar mientras la URL sea la misma. Si el
+ * usuario reemplaza una foto en Cloudinary con el MISMO nombre, la TV (o la
+ * PC) sigue mostrando la copia vieja hasta que la URL cambie (paso con el
+ * costillar sin fondo, 06/10/2026). Cloudinary acepta cualquier `v<numero>`
+ * en la URL y entrega la version actual (verificado), asi que meter la fecha
+ * y la hora hace que cada hora sea una URL nueva.
+ *
+ * Hasta el 20/12/2026 era la fecha sola (`versionDelDia`). Se paso a la hora
+ * porque una foto reemplazada a la madrugada (asado-borde, 04:14) no aparecia
+ * en todo el dia en un navegador que ya habia cargado el cartel despues de
+ * medianoche. Ahora aparece en la proxima hora, mas lo que tarde el reload
+ * de la pantalla (`RELOAD_INTERVAL_MS`, 10 min).
+ *
+ * Costo: cada pantalla vuelve a bajar las fotos una vez por hora. No gasta
+ * transformaciones: Cloudinary reusa la derivada aunque cambie el numero de
+ * version, solo cambia la URL que mira el CDN. El Service Worker borra la
+ * copia de la hora anterior al guardar la nueva (ver `public/sw.js`).
  */
-export function versionDelDia(fecha: Date = new Date()): string {
-  const dia = new Intl.DateTimeFormat('en-CA', {
+export function versionDeLaHora(fecha: Date = new Date()): string {
+  const partes = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Argentina/Buenos_Aires',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(fecha)
-  return `v${dia.replaceAll('-', '')}`
+    hour: '2-digit',
+    // h23 y no h24: con h24 la medianoche sale como "24" del dia anterior.
+    hourCycle: 'h23',
+  }).formatToParts(fecha)
+
+  const valor = (tipo: Intl.DateTimeFormatPartTypes) =>
+    partes.find((parte) => parte.type === tipo)?.value ?? ''
+
+  return `v${valor('year')}${valor('month')}${valor('day')}${valor('hour')}`
 }
 
 /*
@@ -65,17 +82,17 @@ export function versionDelDia(fecha: Date = new Date()): string {
  */
 export function urlOferta(slug: string, fecha: Date = new Date()): string {
   return urlImagen(
-    `${versionDelDia(fecha)}/${carpetaCatalogo()}/${slug}`,
+    `${versionDeLaHora(fecha)}/${carpetaCatalogo()}/${slug}`,
     't_margen8/f_auto,q_auto,w_1200,d_placeholder.png',
   )
 }
 
 /*
  * Logo del header. Se ve a lo sumo a ~100px de alto: 400px de ancho sobra.
- * Lleva la version del dia por el mismo motivo que las ofertas.
+ * Lleva la version de la hora por el mismo motivo que las ofertas.
  */
 export function urlLogo(publicId: string, fecha: Date = new Date()): string {
-  return urlImagen(`${versionDelDia(fecha)}/${publicId}`, 'f_auto,q_auto,w_400')
+  return urlImagen(`${versionDeLaHora(fecha)}/${publicId}`, 'f_auto,q_auto,w_400')
 }
 
 /*

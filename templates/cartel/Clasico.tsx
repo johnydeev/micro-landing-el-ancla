@@ -104,10 +104,10 @@ export default function CartelClasico({ oferta, textos }: CartelProps) {
           {/* crossOrigin: la respuesta de Cloudinary llega como CORS (no
               opaca) y el Service Worker la puede cachear sin el padding de
               cuota que Chrome aplica a respuestas opacas. */}
-          {/* suppressHydrationWarning: la URL lleva la fecha del dia
-              (versionDelDia); si el server renderiza a las 23:59:59 y la TV
-              hidrata a las 00:00:00, las fechas difieren. Cualquiera de las
-              dos URLs sirve. */}
+          {/* suppressHydrationWarning: la URL lleva la fecha y la hora
+              (versionDeLaHora); si el server renderiza a las 13:59:59 y la TV
+              hidrata a las 14:00:00, las versiones difieren. Cualquiera de
+              las dos URLs sirve. */}
           <img
             suppressHydrationWarning
             src={urlOferta(slug)}

@@ -137,6 +137,43 @@ imágenes. Todo lo de imágenes vive en Cloudinary (sesión 21).
 
 ## Completado ✅
 
+- **Sesión 31 (20/12/2026) — Una foto cambiada aparece en la hora, no al día siguiente**:
+  - Síntoma: `asado-borde` se reemplazó a las 04:14 y el cartel de El Látigo
+    en la PC seguía con la foto vieja. Cloudinary ya servía la nueva, también
+    para la URL exacta del cartel: la copia vieja estaba en el caché del
+    navegador, porque la URL solo cambiaba una vez por día y Cloudinary la
+    marca `immutable` por 30 días.
+  - `versionDelDia` → `versionDeLaHora` en `lib/cloudinary.ts` (`v2026122014`),
+    con `hourCycle: 'h23'` para que la medianoche sea `00`. Comentarios de
+    `suppressHydrationWarning` en `templates/cartel/Clasico.tsx` y
+    `components/Header.tsx` actualizados.
+  - `public/sw.js` v9: `podarVersionesViejas` borra las otras versiones de la
+    misma imagen de Cloudinary después de guardar la nueva. Si no, Cache
+    Storage juntaba una copia por hora de cada foto. Sin red, `buscarOtraVersion`
+    sirve la copia de otra hora si falta la de esta (si no, con la wifi caída
+    la foto salía rota en cada cambio de hora). Probado con un SW simulado en
+    Node: poda, fallback, foto nunca guardada y same-origin.
+  - Tests: 146 en verde (dos nuevos sobre la hora), `tsc --noEmit` y eslint
+    limpios. En Cloudinary, `v2026122010` devuelve 200 y reusa la derivada.
+  - **Falta desplegar.** Hasta el deploy, producción sigue con la versión del día.
+  - Decisión: sesión 31 en `docs/decisiones.md`.
+
+- **Sesión 30 (19/12/2026) — La nota de la oferta, verificada delante de la foto**:
+  - El reclamo era que el detalle de la oferta ("X 3 UNIDADES") quedaba tapado
+    por la imagen. Lo arregla el commit `c6bc6f3` (22/10/2026): `z-index: 2`
+    en `.cartelAclaracion`, `.cartelBadge` y `.cartelTitleWrap` de
+    `app/page.module.css`. Los tres van **antes** que la foto en el DOM, así
+    que sin z-index la foto se pinta encima en cuanto la columna "tamano" pasa
+    de 7 y la imagen excede su wrapper.
+  - Verificado en producción, sin tocar código: `/el-latigo/vistaCartel?index=16`
+    (Cajón de pollo, nota "X 3 UNIDADES") muestra la nota entera, y en
+    `/granja-elancla/vistaCartel?index=6` (Costillar NV, nota "PROMO, EN
+    EFECTIVO") se forzó `--cartel-image-scale: 230%` desde el navegador: la
+    foto desborda el cartel y el badge, la nota, el título y el círculo de
+    precio siguen adelante.
+  - La ruta `vistaCartel?index=N` es la forma de mirar un cartel puntual sin
+    esperar la rotación. Útil cada vez que se toque el diseño del cartel.
+
 - **Sesión 29 (06/11/2026) — Incidente El Látigo, tele vacuno sin arrancar**:
   - Síntoma: la tele de vacuno (`vufw80`) no cargaba en el Fire TV. En la PC,
     `https://tv-precios.vercel.app/el-latigo?rubro=vacuno` andaba bien.

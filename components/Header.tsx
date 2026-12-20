@@ -34,7 +34,7 @@ function Header({ tenant }: HeaderProps) {
               flexShrink: 0,
             }}
           >
-            {/* suppressHydrationWarning: misma razon que en el cartel (URL con fecha del dia). */}
+            {/* suppressHydrationWarning: misma razon que en el cartel (URL con fecha y hora). */}
             <img
               suppressHydrationWarning
               src={urlLogo(tenant.logo)}
