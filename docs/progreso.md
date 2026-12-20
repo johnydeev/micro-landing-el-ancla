@@ -175,7 +175,7 @@ imágenes. Todo lo de imágenes vive en Cloudinary (sesión 21).
 
 - **Sesión 30 (19/12/2026) — La nota de la oferta, verificada delante de la foto**:
   - El reclamo era que el detalle de la oferta ("X 3 UNIDADES") quedaba tapado
-    por la imagen. Lo arregla el commit `c6bc6f3` (22/10/2026): `z-index: 2`
+    por la imagen. Lo arregla el commit `ccf8d5e` (22/10/2026): `z-index: 2`
     en `.cartelAclaracion`, `.cartelBadge` y `.cartelTitleWrap` de
     `app/page.module.css`. Los tres van **antes** que la foto en el DOM, así
     que sin z-index la foto se pinta encima en cuanto la columna "tamano" pasa
@@ -319,11 +319,11 @@ imágenes. Todo lo de imágenes vive en Cloudinary (sesión 21).
     clon local no quede un commit atrás. `optimize-images.mjs` ahora acepta
     rutas como argumentos.
   - Prueba completa del workflow: `pechito.png` 804 KB → 231 KB, commit del
-    bot `475b759`, sin loop.
+    bot `fcea836`, sin loop.
   - **`.github/workflows/ci.yml`**: `tsc` + `lint` + `test` + `build` en
     cada push/PR. Cierra el pendiente de sesión 4. Verificado que el build
     pasa sin las variables de Sheets.
-  - Workflow de imágenes: **primera corrida verde** (`6c53452`, 7/7).
+  - Workflow de imágenes: **primera corrida verde** (`d719b22`, 7/7).
   - **`minutosActualizacion` eliminada** de `types`, `CONFIG_PARSERS`,
     `CONFIG_ALIASES`, `config/negocio.ts`, `docs/api.md` y README. Muerta
     desde sesión 10. Si la fila sigue en el Sheets, `normalizarClave`
@@ -665,7 +665,7 @@ imágenes. Todo lo de imágenes vive en Cloudinary (sesión 21).
     presión de memoria/GPU al decodificar PNGs pesados cada 3
     segundos. El PR (#1) se mergeó a `master` remoto el 22/06.
   - **Problema descubierto al revisar commits**: un `git pull`
-    local del 22/06 generó un merge automático (`967b117`) que
+    local del 22/06 generó un merge automático (`ef1d06e`) que
     revirtió completamente el trabajo del PR — tanto las imágenes
     optimizadas como el ADR completo en `docs/decisiones.md`.
     Estado de HEAD tras el merge: imágenes pesadas otra vez (~33
@@ -675,7 +675,7 @@ imágenes. Todo lo de imágenes vive en Cloudinary (sesión 21).
     deploy del trabajo de sesión 8.
   - **Restauración aplicada**:
     - 15 imágenes de `public/ofertas/` restauradas desde el commit
-      `5aa638f` (`git checkout 5aa638f -- ...`).
+      `8128698` (`git checkout 8128698 -- ...`).
     - `vacio.png` (337 KB) y `vacio2.png` (borrado) respetados como
       los dejó johnydeev entre el 20 y 22/06 — sus cambios eran
       intencionales y posteriores al PR.
@@ -936,7 +936,7 @@ listo para vender en su estado actual.
 ### Abierto
 
 - **Activación de pantallas — Parte B en producción (22/10/2026, commit
-  1f6e8e0, deploy verificado sin errores; teles andando).** Panel `/admin` (login con `ADMIN_PASSWORD`; vistas
+  0374bc9, deploy verificado sin errores; teles andando).** Panel `/admin` (login con `ADMIN_PASSWORD`; vistas
   Clientes y Bajas; switch por tele, Apagar/Prender todas, Pagó, fecha de pago,
   Nueva tele con código, Cambiar rubros y Dar de baja con contraseña,
   Reactivar), alta de teles con código de 6 caracteres que muestra la pantalla
