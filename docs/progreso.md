@@ -137,6 +137,21 @@ imágenes. Todo lo de imágenes vive en Cloudinary (sesión 21).
 
 ## Completado ✅
 
+- **Sesión 32 (20/12/2026) — Títulos largos del cartel en una línea**:
+  - Síntoma: "Milanesa de Pata/muslo" y "Bondiola cong x Pieza" partían en dos
+    líneas y la caja del título tapaba la foto.
+  - `useTituloEnUnaLinea` en `templates/cartel/Clasico.tsx`: mide el título
+    sin cortes y achica el `font-size` en proporción a lo que se pasa del
+    ancho, en `useLayoutEffect` (antes de pintar). Piso: 55% del tamaño normal
+    y 28px; si ni así entra, vuelve a dos líneas. Se re-mide al cargar la
+    fuente y al cambiar el tamaño de la ventana. Se eligió medir en vez de
+    cortes por cantidad de letras porque el ancho depende de la tele y de las
+    letras.
+  - Medido en dev sobre los 25 carteles de El Látigo: a 1500 px de ancho
+    "Milanesa de Pata/muslo" baja a 68px, "Bondiola cong x Pieza" a 75px,
+    "Maple huevo blanco" a 82px, todos en una línea; el resto queda en 90px.
+    A 1920 px entran todos en 90px. `tsc`, eslint y 146 tests en verde.
+
 - **Sesión 31 (20/12/2026) — Una foto cambiada aparece en la hora, no al día siguiente**:
   - Síntoma: `asado-borde` se reemplazó a las 04:14 y el cartel de El Látigo
     en la PC seguía con la foto vieja. Cloudinary ya servía la nueva, también

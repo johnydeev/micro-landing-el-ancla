@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 
 import type { Oferta } from '@/types'
 import type { Tenant } from '@/types/tenant'
@@ -41,12 +41,67 @@ const TAMANO_OFERTA_A_ESCALA: Record<number, string> = {
 const TAMANO_OFERTA_ESCALA_DEFAULT = TAMANO_OFERTA_A_ESCALA[6]
 
 /*
+ * Achique del titulo para que entre en una linea: nunca baja del 55% del
+ * tamano normal ni de 28px. Si ni asi entra, vuelve a partir en dos lineas
+ * (con la letra ya achicada, tapa menos la foto).
+ */
+const TITULO_ESCALA_MINIMA = 0.55
+const TITULO_PX_MINIMO = 28
+
+/*
+ * Ajusta el font-size del titulo para que entre en una linea. Mide el texto
+ * sin cortes (`nowrap`) y achica en proporcion a lo que se pasa del ancho:
+ * una sola medicion, sin bucle. Corre en useLayoutEffect, antes de pintar,
+ * asi la TV nunca muestra el titulo en dos lineas al rotar de cartel. Se
+ * repite cuando termina de cargar la fuente (cambia el ancho del texto) y si
+ * cambia el tamano de la ventana.
+ */
+function useTituloEnUnaLinea(texto: string) {
+  const ref = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+
+    const ajustar = () => {
+      el.style.fontSize = ''
+      el.style.whiteSpace = 'nowrap'
+
+      const estilo = getComputedStyle(el)
+      const padding = parseFloat(estilo.paddingLeft) + parseFloat(estilo.paddingRight)
+      const disponible = el.clientWidth - padding
+      const ocupado = el.scrollWidth - padding
+      if (ocupado <= disponible || ocupado <= 0) return
+
+      const normal = parseFloat(estilo.fontSize)
+      const minimo = Math.max(TITULO_PX_MINIMO, normal * TITULO_ESCALA_MINIMA)
+      const justo = Math.floor(normal * (disponible / ocupado))
+
+      el.style.fontSize = `${Math.max(minimo, justo)}px`
+      if (justo < minimo) el.style.whiteSpace = ''
+    }
+
+    ajustar()
+    let vigente = true
+    document.fonts?.ready.then(() => vigente && ajustar())
+    window.addEventListener('resize', ajustar)
+    return () => {
+      vigente = false
+      window.removeEventListener('resize', ajustar)
+    }
+  }, [texto])
+
+  return ref
+}
+
+/*
  * Cartel clasico: badge a la izquierda sobre diagonal, foto al centro,
  * precio en circulo. Sin colores fijos (CSS vars --c-*). El badge y el
  * empty state salen de tenant.textos, asi que sirve para cualquier rubro.
  */
 export default function CartelClasico({ oferta, textos }: CartelProps) {
   const [imgError, setImgError] = useState(false)
+  const tituloRef = useTituloEnUnaLinea(oferta.nombre)
 
   // El contrato con el cliente es cargar un slug del catalogo. Aun asi
   // re-slugificamos para que la pantalla no se rompa si se equivoca, y lo
@@ -96,7 +151,9 @@ export default function CartelClasico({ oferta, textos }: CartelProps) {
       )}
 
       <div className={styles.cartelTitleWrap}>
-        <div className={styles.cartelTitle}>{oferta.nombre}</div>
+        <div ref={tituloRef} className={styles.cartelTitle}>
+          {oferta.nombre}
+        </div>
       </div>
 
       {!imgError && (
